@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>간단 PDF 분리기</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #667085;
+      --border: #d7deea;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --input-bg: #ffffff;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0f172a;
+      --card: #111827;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --border: #374151;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --input-bg: #0b1220;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      padding: 20px;
+    }
+    .card {
+      max-width: 560px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.3rem; }
+    p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .grid {
+      margin-top: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    label { font-size: 0.86rem; color: var(--muted); }
+    input[type="number"], input[type="file"] {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: inherit;
+      color: var(--text);
+      background: var(--input-bg);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    button {
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      padding: 10px 12px;
+      cursor: pointer;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .theme-btn {
+      margin-top: 0;
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+    }
+    .theme-btn:hover { background: var(--input-bg); }
+    .preview {
+      margin-top: 6px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      min-height: 44px;
+    }
+    .preview b { color: var(--text); }
+    .pages {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      font-size: 0.78rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .viewer-wrap {
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--input-bg);
+    }
+    .all-pages-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+      padding: 8px;
+    }
+    .page-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--card);
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+    .page-title {
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #fff;
+    }
+    .icon {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    .moon { display: none; }
+    :root[data-theme="dark"] .sun { display: none; }
+    :root[data-theme="dark"] .moon { display: inline; }
+    .msg {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <h1>간단 PDF 분리기</h1>
+      <button id="themeBtn" class="theme-btn" type="button" title="테마 전환" aria-label="테마 전환">
+        <svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path>
+          <path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path>
+        </svg>
+        <svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"></path>
+        </svg>
+      </button>
+    </div>
+    <p>PDF 업로드 후 페이지 범위를 지정해 새 PDF로 저장합니다.</p>
+
+    <div class="grid">
+      <div>
+        <label for="pdfFile">PDF 파일</label>
+        <input id="pdfFile" type="file" accept="application/pdf" />
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="startPage">시작 페이지</label>
+          <input id="startPage" type="number" min="1" value="1" />
+        </div>
+        <div>
+          <label for="endPage">끝 페이지</label>
+          <input id="endPage" type="number" min="1" value="1" />
+        </div>
+      </div>
+
+      <div class="preview" id="previewBox">미리보기: 파일을 선택하세요.</div>
+      <div class="pages" id="previewPages"></div>
+      <div class="viewer-wrap" id="viewerWrap">
+        <div class="all-pages-grid" id="allPagesGrid"></div>
+      </div>
+
+      <button id="extractBtn" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+          <path d="M16 3h3a2 2 0 0 1 2 2v3"></path>
+          <path d="M8 21H5a2 2 0 0 1-2-2v-3"></path>
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+          <path d="M9 9h6v6H9z"></path>
+        </svg>
+        분리해서 저장
+      </button>
+      <div class="msg" id="msg"></div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script>
+    (function () {
+      var fileEl = document.getElementById("pdfFile");
+      var startEl = document.getElementById("startPage");
+      var endEl = document.getElementById("endPage");
+      var btn = document.getElementById("extractBtn");
+      var msg = document.getElementById("msg");
+      var previewBox = document.getElementById("previewBox");
+      var previewPages = document.getElementById("previewPages");
+      var viewerWrap = document.getElementById("viewerWrap");
+      var allPagesGrid = document.getElementById("allPagesGrid");
+      var themeBtn = document.getElementById("themeBtn");
+      var totalPages = 0;
+      var sourceBytes = null;
+      var fileUrl = "";
+      var previewDoc = null;
+      var previewRenderToken = 0;
+
+      function setTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+      }
+      function initTheme() {
+        var saved = localStorage.getItem("pdf_theme");
+        if (saved === "light" || saved === "dark") {
+          setTheme(saved);
+          return;
+        }
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        setTheme(prefersDark ? "dark" : "light");
+      }
+      function setMsg(text) {
+        msg.textContent = text || "";
+      }
+      function renderPreview() {
+        var start = parseInt(startEl.value, 10);
+        var end = parseInt(endEl.value, 10);
+        previewPages.innerHTML = "";
+        allPagesGrid.innerHTML = "";
+        if (!totalPages) {
+          previewBox.textContent = "미리보기: 파일을 선택하세요.";
+          return;
+        }
+        if (!Number.isInteger(start) || !Number.isInteger(end)) {
+          previewBox.textContent = "미리보기: 페이지 번호를 입력하세요.";
+          return;
+        }
+        if (start < 1 || end < 1 || start > end || end > totalPages) {
+          previewBox.textContent = "미리보기: 범위를 확인하세요. (1 ~ " + totalPages + ")";
+          return;
+        }
+        var count = end - start + 1;
+        previewBox.innerHTML = "미리보기: <b>" + start + " ~ " + end + "</b> / 총 <b>" + count + "페이지</b> 분리";
+        var maxChip = Math.min(12, count);
+        for (var p = 0; p < maxChip; p += 1) {
+          var chip = document.createElement("span");
+          chip.className = "chip";
+          chip.textContent = String(start + p) + "p";
+          previewPages.appendChild(chip);
+        }
+        if (count > maxChip) {
+          var more = document.createElement("span");
+          more.className = "chip";
+          more.textContent = "..." + count + "p";
+          previewPages.appendChild(more);
+        }
+        if (!fileUrl || !previewDoc) return;
+        if (count > 30) {
+          setMsg("미리보기가 많아 로딩에 시간이 걸릴 수 있습니다.");
+        }
+        renderAllPages(start, end);
+      }
+
+      async function renderAllPages(start, end) {
+        var token = ++previewRenderToken;
+        for (var pageNo = start; pageNo <= end; pageNo += 1) {
+          if (token !== previewRenderToken) return;
+          var card = document.createElement("div");
+          card.className = "page-card";
+          var title = document.createElement("div");
+          title.className = "page-title";
+          title.textContent = pageNo + "페이지";
+          var canvas = document.createElement("canvas");
+          canvas.className = "page-canvas";
+          card.appendChild(title);
+          card.appendChild(canvas);
+          allPagesGrid.appendChild(card);
+          try {
+            var page = await previewDoc.getPage(pageNo);
+            var base = page.getViewport({ scale: 1 });
+            var targetWidth = 220;
+            var scale = targetWidth / base.width;
+            var viewport = page.getViewport({ scale: scale });
+            var ratio = (viewport.height / viewport.width) || (297 / 210);
+            canvas.style.aspectRatio = String(viewport.width) + " / " + String(viewport.height);
+            canvas.width = Math.max(1, Math.floor(viewport.width * window.devicePixelRatio));
+            canvas.height = Math.max(1, Math.floor(viewport.height * window.devicePixelRatio));
+            var ctx = canvas.getContext("2d");
+            ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+            await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+            if (!Number.isFinite(ratio)) {
+              canvas.style.aspectRatio = "210 / 297";
+            }
+          } catch (e) {
+            title.textContent = pageNo + "페이지 (미리보기 실패)";
+          }
+        }
+      }
+
+      fileEl.addEventListener("change", async function () {
+        setMsg("");
+        totalPages = 0;
+        sourceBytes = null;
+        previewDoc = null;
+        previewRenderToken += 1;
+        if (fileUrl) URL.revokeObjectURL(fileUrl);
+        fileUrl = "";
+        var file = fileEl.files && fileEl.files[0];
+        if (!file) {
+          renderPreview();
+          return;
+        }
+        try {
+          var bytes = await file.arrayBuffer();
+          sourceBytes = new Uint8Array(bytes);
+          fileUrl = URL.createObjectURL(file);
+          // 1) 페이지 수 파악: pdf-lib 우선, 실패 시 pdf.js 폴백
+          try {
+            if (!window.PDFLib) throw new Error("PDFLib unavailable");
+            var doc = await PDFLib.PDFDocument.load(bytes);
+            totalPages = doc.getPageCount();
+          } catch (e1) {
+            if (window.pdfjsLib) {
+              window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+              var probeDoc = await window.pdfjsLib.getDocument({ data: sourceBytes }).promise;
+              totalPages = probeDoc.numPages;
+              previewDoc = probeDoc;
+            } else {
+              throw e1;
+            }
+          }
+
+          // 2) 미리보기 문서 로드 (실패해도 분리 기능은 유지)
+          if (!previewDoc && window.pdfjsLib) {
+            try {
+              window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+              previewDoc = await window.pdfjsLib.getDocument({ data: sourceBytes }).promise;
+            } catch (e2) {
+              setMsg("페이지 수는 읽었지만 미리보기 로딩은 실패했습니다.");
+            }
+          }
+
+          startEl.value = "1";
+          endEl.value = String(totalPages);
+          if (!msg.textContent) setMsg("총 페이지: " + totalPages + "페이지");
+          renderPreview();
+        } catch (e) {
+          setMsg("PDF를 읽지 못했습니다. 파일 손상 여부 또는 네트워크(CDN) 상태를 확인하세요.");
+          renderPreview();
+        }
+      });
+
+      startEl.addEventListener("input", renderPreview);
+      endEl.addEventListener("input", renderPreview);
+
+      btn.addEventListener("click", async function () {
+        setMsg("");
+        var file = fileEl.files && fileEl.files[0];
+        if (!file) {
+          setMsg("먼저 PDF 파일을 선택하세요.");
+          return;
+        }
+        if (!window.PDFLib) {
+          setMsg("PDF 라이브러리 로드 실패: 인터넷 연결 후 새로고침하세요.");
+          return;
+        }
+
+        var start = parseInt(startEl.value, 10);
+        var end = parseInt(endEl.value, 10);
+        if (!Number.isInteger(start) || !Number.isInteger(end)) {
+          setMsg("페이지 번호를 숫자로 입력하세요.");
+          return;
+        }
+
+        try {
+          btn.disabled = true;
+          var srcBytes = sourceBytes || new Uint8Array(await file.arrayBuffer());
+          var srcDoc = await PDFLib.PDFDocument.load(srcBytes);
+          var pageCount = srcDoc.getPageCount();
+
+          if (start < 1 || end < 1 || start > end || end > pageCount) {
+            setMsg("범위를 확인하세요. (1 ~ " + pageCount + ")");
+            btn.disabled = false;
+            return;
+          }
+
+          var outDoc = await PDFLib.PDFDocument.create();
+          var indices = [];
+          for (var i = start - 1; i <= end - 1; i += 1) indices.push(i);
+          var pages = await outDoc.copyPages(srcDoc, indices);
+          for (var j = 0; j < pages.length; j += 1) outDoc.addPage(pages[j]);
+
+          var outBytes = await outDoc.save();
+          var blob = new Blob([outBytes], { type: "application/pdf" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "extracted_" + start + "-" + end + ".pdf";
+          a.click();
+          URL.revokeObjectURL(url);
+          setMsg("저장 완료");
+        } catch (e) {
+          setMsg("분리에 실패했습니다.");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      themeBtn.addEventListener("click", function () {
+        var current = document.documentElement.getAttribute("data-theme") || "light";
+        var next = current === "light" ? "dark" : "light";
+        setTheme(next);
+        localStorage.setItem("pdf_theme", next);
+      });
+      initTheme();
+      renderPreview();
+    })();
+  </script>
+</body>
+</html>
